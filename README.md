@@ -29,57 +29,32 @@ conectar, abra a conversa no Telegram e envie `/start`.
 Para autorizar mais pessoas, separe os IDs por vírgula. Não compartilhe o
 token: ele permite controlar o bot.
 
-## Use pelo menu
+## Console e comandos
 
-O `/start` abre um menu persistente:
+Depois de enviar `/boot` (ou o atalho padrão `/start`), use o menu persistente.
+O Kendrick também aceita somente estes três comandos no menu do Telegram:
 
-| Botão | O que faz |
+| Comando | O que faz |
 |---|---|
-| **Lista** | Mostra os itens que você pretende comprar. |
-| **Despensa** | Consulta seus itens e quantidades em estoque. |
-| **Planejar (7 dias)** | Estima o que pode faltar na próxima semana. |
-| **Ajuda** | Mostra atalhos e instruções. |
+| `/boot` | Inicia o Kendrick. O `/start` padrão do Telegram continua como atalho. |
+| `/console` | Abre o menu principal. |
+| `/help` | Mostra as instruções. |
 
-Você também pode enviar o nome de um item, como `tomates`. O Kendrick pergunta
-o estoque atual, o consumo diário e quando será a próxima compra; se houver
-falta, propõe a quantidade a adicionar. Responda usando os botões ou escreva
-Sim/Não. A lista só muda após sua confirmação.
+O console mostra três áreas: **Lista**, **Estoque** e **Logs**. As telas de
+Lista e Estoque apresentam botões contextuais para adicionar itens, registrar
+compras, atualizar quantidades ou remover produtos. Também é possível enviar
+diretamente o nome de um item; o Kendrick pede a quantidade e o adiciona à
+lista. Para interromper uma etapa, abra `/console`.
 
-## Atalhos
+## Operações disponíveis
 
-Use `/ajuda` no Telegram para consultar as instruções. Os principais comandos
-são:
+Use `/console` para voltar ao menu sempre que precisar. O registro de uma
+compra remove a quantidade correspondente da lista e alimenta o histórico.
+Quantidades decimais aceitam vírgula ou ponto. Atualizar o estoque e registrar
+uma compra são operações independentes.
 
-| Comando | Exemplo | Ação |
-|---|---|---|
-| `/estoque` | `/estoque arroz integral 2,5 kg` | Cadastra ou atualiza o estoque. |
-| `/consumo` | `/consumo arroz integral 0,1 kg/dia` | Define o consumo diário de um item da despensa. |
-| `/usei` | `/usei arroz integral 0,2` | Registra o consumo e desconta do estoque. |
-| `/planejar` | `/planejar 14` | Prevê reposições para até 365 dias. |
-| `/comprado` | `/comprado tomates 2` | Registra uma compra e desconta da lista. |
-| `/kendrickindica` | `/kendrickindica jantar para 4 pessoas` | Sugere itens para uma ocasião; pede confirmação antes de incluí-los. |
-| `/prioridades` | `/prioridades` | Ordena itens pelo tempo estimado até o estoque acabar. |
-| `/historico` | `/historico 30` | Exibe até 20 compras registradas no período escolhido. |
-| `/remover_despensa` | `/remover_despensa arroz confirmar` | Remove um item da despensa, sem alterar a lista. |
-| `/perguntar` | `/perguntar como organizar as compras?` | Responde dúvidas gerais sobre compras. |
-| `/cancelar` | `/cancelar` | Interrompe uma análise ou confirmação pendente. |
-
-Use a mesma unidade para o estoque e o consumo, como `kg`. Quantidades decimais
-aceitam vírgula ou ponto. Marcar um item como comprado não atualiza a despensa:
-use `/estoque` para informar o novo saldo.
-
-## Sugestões com Ollama (opcional)
-
-O Ollama habilita `/kendrickindica` e `/perguntar`; os demais recursos funcionam
-sem ele. Instale e inicie o [Ollama](https://ollama.com/) no computador que
-executa o Kendrick e baixe um modelo:
-
-```powershell
-ollama pull llama3.2
-```
-
-Por padrão, o Kendrick usa `http://localhost:11434` e o modelo `llama3.2`.
-Para alterar, configure `OLLAMA_BASE_URL` ou `OLLAMA_MODEL` no `.env`.
+Os fluxos de consumo diário, previsão de reposição, prioridades e sugestões
+com IA foram removidos para manter a operação direta.
 
 ## Dados e privacidade
 

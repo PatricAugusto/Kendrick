@@ -1,37 +1,25 @@
-from unittest.mock import Mock, patch
+import asyncio
+from unittest.mock import AsyncMock, Mock, patch
 from datetime import datetime, timezone
 
-from telegram import Chat, Message, MessageEntity, Update, User
+from telegram import BotCommand, Chat, Message, MessageEntity, Update, User
 from telegram.ext import CallbackQueryHandler, CommandHandler, MessageHandler
 
 from kendrick_bot.config import Settings
-from kendrick_bot.llm.ollama import OllamaClient
 from kendrick_bot.shopping.list_store import ShoppingListStore
 from kendrick_bot.shopping.pantry_store import PantryStore
 from kendrick_bot.telegram.application import (
     build_application,
     reject_unauthorized_user,
+    set_bot_commands,
 )
 from kendrick_bot.telegram.handlers import (
     AUTHORIZED_USER_IDS_KEY,
-    OLLAMA_CLIENT_KEY,
     PANTRY_STORE_KEY,
     SHOPPING_STORE_KEY,
     answer_item_check,
-    ask_assistant,
-    cancel_item_check,
-    mark_item_purchased,
-    plan_purchases,
-    recommend_purchases,
-    record_pantry_consumption,
-    remove_pantry_item,
-    set_pantry_consumption,
-    set_pantry_stock,
     show_help,
-    show_list,
-    show_pantry,
-    show_pantry_priorities,
-    show_purchase_history,
+    show_console,
     start,
     handle_confirmation_callback,
 )
@@ -44,9 +32,9 @@ def test_build_application_registers_start_handler() -> None:
     application.bot_data = {}
     shopping_store = Mock(spec=ShoppingListStore)
     pantry_store = Mock(spec=PantryStore)
-    ollama_client = Mock(spec=OllamaClient)
     builder = Mock()
     builder.token.return_value = builder
+    builder.post_init.return_value = builder
     builder.build.return_value = application
     settings = Settings(
         telegram_bot_token="test-token",
@@ -62,18 +50,15 @@ def test_build_application_registers_start_handler() -> None:
     ), patch(
         "kendrick_bot.telegram.application.PantryStore",
         return_value=pantry_store,
-    ), patch(
-        "kendrick_bot.telegram.application.OllamaClient",
-        return_value=ollama_client,
     ):
         result = build_application(settings)
 
     application_builder.assert_called_once_with()
     builder.token.assert_called_once_with("test-token")
+    builder.post_init.assert_called_once_with(set_bot_commands)
     assert result is application
     assert application.bot_data[SHOPPING_STORE_KEY] is shopping_store
     assert application.bot_data[PANTRY_STORE_KEY] is pantry_store
-    assert application.bot_data[OLLAMA_CLIENT_KEY] is ollama_client
     assert application.bot_data[AUTHORIZED_USER_IDS_KEY] == frozenset(
         {ALLOWED_USER_ID}
     )
@@ -84,27 +69,20 @@ def test_build_application_registers_start_handler() -> None:
     ]
     assert len(callback_handlers) == 1
     assert callback_handlers[0].callback is handle_confirmation_callback
-    assert callback_handlers[0].pattern.fullmatch("suggestions:yes")
+    assert callback_handlers[0].pattern.fullmatch("list:add")
+    assert callback_handlers[0].pattern.fullmatch("stock:remove")
+    assert callback_handlers[0].pattern.fullmatch("remove:yes")
+    assert not callback_handlers[0].pattern.fullmatch("plan:yes")
     command_handlers = {
         next(iter(handler.commands)): handler
         for handler in handlers
         if isinstance(handler, CommandHandler)
     }
+    assert set(command_handlers) == {"boot", "start", "console", "help"}
+    assert command_handlers["boot"].callback is start
     assert command_handlers["start"].callback is start
-    assert command_handlers["ajuda"].callback is show_help
-    assert command_handlers["perguntar"].callback is ask_assistant
-    assert command_handlers["lista"].callback is show_list
-    assert command_handlers["despensa"].callback is show_pantry
-    assert command_handlers["prioridades"].callback is show_pantry_priorities
-    assert command_handlers["estoque"].callback is set_pantry_stock
-    assert command_handlers["consumo"].callback is set_pantry_consumption
-    assert command_handlers["usei"].callback is record_pantry_consumption
-    assert command_handlers["remover_despensa"].callback is remove_pantry_item
-    assert command_handlers["comprado"].callback is mark_item_purchased
-    assert command_handlers["planejar"].callback is plan_purchases
-    assert command_handlers["kendrickindica"].callback is recommend_purchases
-    assert command_handlers["historico"].callback is show_purchase_history
-    assert command_handlers["cancelar"].callback is cancel_item_check
+    assert command_handlers["console"].callback is show_console
+    assert command_handlers["help"].callback is show_help
 
     message_handlers = [handler for handler in handlers if isinstance(handler, MessageHandler)]
     assert len(message_handlers) == 2
@@ -132,6 +110,21 @@ def test_build_application_registers_start_handler() -> None:
         assert not handler.filters.check_update(
             make_update(ALLOWED_USER_ID, chat_type=Chat.GROUP)
         )
+
+
+def test_set_bot_commands_advertises_only_the_console_commands() -> None:
+    application = Mock()
+    application.bot.set_my_commands = AsyncMock()
+
+    asyncio.run(set_bot_commands(application))
+
+    application.bot.set_my_commands.assert_awaited_once_with(
+        [
+            BotCommand("boot", "Iniciar o Kendrick"),
+            BotCommand("console", "Abrir o menu principal"),
+            BotCommand("help", "Mostrar a ajuda"),
+        ]
+    )
 
 
 def make_update(
